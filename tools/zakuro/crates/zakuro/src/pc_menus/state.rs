@@ -57,20 +57,28 @@ pub struct PcMenus {
 }
 
 impl PcMenus {
-    /// Starts reading the menus' art in the background (when the menu art
-    /// pack is there).
+    /// Nothing is read yet: the menus' art starts loading the first time a
+    /// screen layout asks for a redrawn screen (`native = true`).
     pub fn new() -> PcMenus {
         PcMenus {
             screen: None,
             live: Live::default(),
             watched: 0,
             click: None,
-            art_coming: crate::pc_menus::menu_art_pack().map(|_| art::prepare()),
+            art_coming: None,
             arts: Vec::new(),
-            scene_coming: scene::pack().map(scene::prepare),
+            scene_coming: None,
             scene_upload: None,
             scene: None,
         }
+    }
+
+    /// Starts reading the menus' art and the main menu's scene on their own
+    /// threads (when their packs are there). Once.
+    fn start_loading(&mut self) {
+        if self.art_coming.is_some() || !self.arts.is_empty() || self.scene_coming.is_some() || self.scene_upload.is_some() || self.scene.is_some() { return; }
+        self.art_coming = crate::pc_menus::menu_art_pack().map(|_| art::prepare());
+        self.scene_coming = scene::pack().map(scene::prepare);
     }
 
     /// The redrawn screen the game shows now (`None`: none), as its menu
@@ -79,6 +87,7 @@ impl PcMenus {
     pub fn set_screen(&mut self, id: Option<u16>) {
         let screen = id.and_then(|id| SCREENS.iter().copied().find(|s| s.id == id));
         if screen.map(|s| s.id) == self.screen.map(|s| s.id) { return; }
+        if screen.is_some() { self.start_loading(); }
         log::info!("Redrawn menu: {}", screen.map_or("none".into(), |s| format!("screen {:03}", s.id)));
         self.screen = screen;
         self.live = Live::default();

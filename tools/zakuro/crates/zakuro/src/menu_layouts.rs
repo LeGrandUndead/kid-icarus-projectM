@@ -221,7 +221,8 @@ mod tests {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../recomp/menu_layouts.toml");
         if let Ok(text) = std::fs::read_to_string(&path) {
             let table = parse(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-            assert!(!table.is_empty());
+            assert_eq!(table.last().map(|r| r.name.as_str()), Some("every_other_menu"), "the catch-all comes last");
+            assert!(table.iter().all(|r| !r.native), "every menu is laid out from the game's own two screens");
         }
     }
 }
