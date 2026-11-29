@@ -17,6 +17,34 @@ use zakuro_gpu::recipes::{self, MenuSet};
 /// and fades are over by then).
 const SETTLE: u32 = 40;
 
+/// Always on, for the log: which menu archives the lower screen draws the
+/// art of, each time that set changes and holds for a few frames. Says what
+/// the game really shows when the PC's recognition of a screen is in doubt.
+#[derive(Default)]
+pub struct ScreenTrace {
+    candidate: MenuSet,
+    steady: u32,
+    logged: MenuSet,
+}
+
+/// Fresh frames a new set must hold before it is logged (one-frame blips in
+/// fades are left out).
+const TRACE_STEADY: u32 = 3;
+
+impl ScreenTrace {
+    /// After each emulated frame.
+    pub fn frame(&mut self, scene: &BottomScene) {
+        if !scene.fresh { return; }
+        if scene.lower_menus != self.candidate { self.candidate = scene.lower_menus; self.steady = 0; return; }
+        self.steady += 1;
+        if self.steady == TRACE_STEADY && self.candidate != self.logged {
+            self.logged = self.candidate;
+            let ids: Vec<String> = recipes::menu_ids(&self.logged).iter().map(|id| format!("{id:03}")).collect();
+            log::info!("Lower screen: art of menu {}", if ids.is_empty() { "none".into() } else { ids.join(" + ") });
+        }
+    }
+}
+
 pub struct MenuCapture {
     folder: Option<PathBuf>,
     key: Option<(MenuSet, bool)>,

@@ -143,6 +143,8 @@ fn start(options: cli::Options, linked: Option<Linked>) {
         released_for_menu: false,
         menu_layouts: menu_layouts::MenuLayouts::from_environment(),
         menu_capture: menu_capture::MenuCapture::from_environment(),
+        screen_trace: menu_capture::ScreenTrace::default(),
+        layout_name: None,
     };
 
     if let Some(frames) = app.options.headless {
@@ -421,6 +423,10 @@ struct App {
     menu_layouts: menu_layouts::MenuLayouts,
     /// research: saves each menu screen's two pictures (--menu-capture)
     menu_capture: menu_capture::MenuCapture,
+    /// the log's account of the lower screen's menu archives
+    screen_trace: menu_capture::ScreenTrace,
+    /// the screen layout chosen last (for the log)
+    layout_name: Option<String>,
 }
 
 /// how long each step of the loop took, its mean and its longest.
@@ -1306,6 +1312,7 @@ impl App {
         self.pc_menus.observe(scene.top_watched, scene.fresh, game.frame);
         self.menu_layouts.poll();
         self.menu_capture.frame(&mut game.system, &scene);
+        self.screen_trace.frame(&scene);
         let land = game.system.memory.kiu_land_publications();
         if land != self.land_publications || scene.palette {
             self.land_publications = land;
@@ -1385,6 +1392,11 @@ impl App {
             zakuro_gpu::ScreenLayout::Composed { recipe, wide, room } => (zakuro_gpu::recipes::recipe(recipe), wide && room),
             _ => (None, false),
         };
+        let name = recipe.as_ref().map(|r| r.name.clone());
+        if name != self.layout_name {
+            log::info!("Screen layout: {}", name.as_deref().unwrap_or("none"));
+            self.layout_name = name;
+        }
         zakuro_gpu::kiu_ui::set_hidden_lower(recipe.as_ref().map_or(&[][..], |r| &r.hide[..]));
         zakuro_gpu::kiu_ui::compose::set_composing(recipe.as_ref().is_some_and(|r| r.compose));
         // the screen drawn by the PC itself (pc_menus): the redrawn screen
