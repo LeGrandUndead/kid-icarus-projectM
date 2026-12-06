@@ -474,6 +474,32 @@ const MAX_SKIPPED: u32 = 4;
 /// frame only dropped frames the player would have seen.
 const SKIP_WORTH: Duration = Duration::from_millis(4);
 
+/// Sizes the window to `wanted`, or, when that is larger than its monitor
+/// (a high scale on a small screen), to the largest size of the same shape
+/// that fits 90% of the monitor's width and 85% of its height (room for the
+/// title bar and the taskbar), centred on it.
+fn fit_window(window: &Window, wanted: winit::dpi::Size) {
+    let wanted = wanted.to_physical::<f64>(window.scale_factor());
+    let Some(monitor) = window.current_monitor() else {
+        let _ = window.request_inner_size(wanted);
+        return;
+    };
+    let screen = monitor.size();
+    let shrink = (screen.width as f64 * 0.9 / wanted.width).min(screen.height as f64 * 0.85 / wanted.height);
+    if shrink >= 1.0 {
+        let _ = window.request_inner_size(wanted);
+        return;
+    }
+    let size = winit::dpi::PhysicalSize::new((wanted.width * shrink).round() as u32, (wanted.height * shrink).round() as u32);
+    log::info!("window: {}x{} does not fit the {}x{} monitor, {}x{} instead", wanted.width, wanted.height, screen.width, screen.height, size.width, size.height);
+    let _ = window.request_inner_size(size);
+    let at = monitor.position();
+    window.set_outer_position(winit::dpi::PhysicalPosition::new(
+        at.x + (screen.width as i32 - size.width as i32) / 2,
+        at.y + (screen.height as i32 - size.height as i32) / 3,
+    ));
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
@@ -499,6 +525,7 @@ impl ApplicationHandler for App {
             Ok((window, mut backend)) => {
                 log::info!("presenting with the {} backend", backend.name());
                 backend.set_layout(self.presentation.layout(self.layout, self.experimental_wide));
+                fit_window(&window, self.window_size());
                 self.gui = Some(Gui::new(&window));
                 self.window = Some(window);
                 self.backend = Some(backend);
@@ -963,7 +990,7 @@ impl App {
             // the window's size through. a window maximized before comes
             // back maximized, resizing it would take it out of that
             if full && self.resize_after_full_screen && !self.maximized_before_full_screen {
-                let _ = window.request_inner_size(self.window_size());
+                fit_window(window, self.window_size());
             }
         }
     }
@@ -1000,7 +1027,7 @@ impl App {
             match &self.window {
                 Some(window) if window.fullscreen().is_some() => self.resize_after_full_screen = true,
                 Some(window) if !window.is_maximized() => {
-                    let _ = window.request_inner_size(self.window_size());
+                    fit_window(window, self.window_size());
                 }
                 _ => {}
             }
