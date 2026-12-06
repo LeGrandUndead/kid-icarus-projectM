@@ -359,20 +359,25 @@ hide = [[170, 185, 340, 260]]
   at = [0, 10]
   scale = 0.82
 
-# Every other menu: the game's scene fills the window, and the game's own
-# menu (its buttons, lists and text, without the lower screen's backdrop)
-# lies over it at the window's full height. Keep this [[screen]] last.
+# Every other menu: the game's two pictures side by side, whole, at the same
+# height: the upper one on the left, the lower one (clickable) on the right.
+# Nothing covers anything, whatever the screen holds (Gear's weapon card and
+# power board, the Arms Altar, Treasure Hunt's grid, results, the Vault...).
+# Width: 400 + 320 console pixels at 0.56 units each plus a 6-unit gap is
+# 409 of the window's 426.7 units, 8.7 left at each side. Keep it last.
 [[screen]]
 name = "every_other_menu"
 when = ["any"]
 page = "#000000"
-redraw = true
 
   [[screen.piece]]
   from = "upper"
-  fill = "cover"
+  anchor = "left"
+  at = [8.7, 0]
+  scale = 0.56
 
   [[screen.piece]]
   from = "lower"
-  anchor = "center"
-  fill = "height"
+  anchor = "right"
+  at = [-8.7, 0]
+  scale = 0.56
