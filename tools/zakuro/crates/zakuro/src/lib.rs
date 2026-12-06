@@ -570,6 +570,10 @@ impl ApplicationHandler for App {
                         self.keyboard.pc_attack(pressed);
                     } else {
                         self.mouse_down = pressed && !self.pointer_taken(consumed);
+                        if pressed && !self.mouse_down {
+                            let why = if consumed { "the PC interface (an overlay under the pointer)" } else if self.menus.menu_open { "the runtime menu" } else { "nothing: no game running" };
+                            log::info!("Click at ({}, {}) kept by {why}", self.cursor.0 as i32, self.cursor.1 as i32);
+                        }
                         self.touch();
                     }
                 }
