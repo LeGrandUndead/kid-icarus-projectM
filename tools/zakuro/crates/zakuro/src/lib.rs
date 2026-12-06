@@ -145,6 +145,7 @@ fn start(options: cli::Options, linked: Option<Linked>) {
         menu_capture: menu_capture::MenuCapture::from_environment(),
         screen_trace: menu_capture::ScreenTrace::default(),
         layout_name: None,
+        click_logged: false,
     };
 
     if let Some(frames) = app.options.headless {
@@ -427,6 +428,8 @@ struct App {
     screen_trace: menu_capture::ScreenTrace,
     /// the screen layout chosen last (for the log)
     layout_name: Option<String>,
+    /// the click being held has been written to the log
+    click_logged: bool,
 }
 
 /// how long each step of the loop took, its mean and its longest.
@@ -880,9 +883,17 @@ impl App {
         // of a recomposed menu); nothing to touch with the top screen alone
         let arrangement = self.presentation.layout(self.layout, self.experimental_wide);
         let at = zakuro_gpu::touch_at(size.width, size.height, arrangement, self.cursor.0, self.cursor.1);
-        self.keyboard.touch(at.filter(|_| self.mouse_down).map(|[x, y]| {
-            (x.clamp(0.0, 319.0) as u16, y.clamp(0.0, 239.0) as u16)
-        }));
+        let touch = at.filter(|_| self.mouse_down).map(|[x, y]| (x.clamp(0.0, 319.0) as u16, y.clamp(0.0, 239.0) as u16));
+        // each click once in the log: where it landed and what it touched
+        if self.mouse_down && !self.click_logged {
+            let (x, y) = (self.cursor.0 as i32, self.cursor.1 as i32);
+            match touch {
+                Some((tx, ty)) => log::info!("Click at ({x}, {y}) of {}x{}: touches the lower screen at ({tx}, {ty})", size.width, size.height),
+                None => log::info!("Click at ({x}, {y}) of {}x{}: no lower screen there", size.width, size.height),
+            }
+        }
+        self.click_logged = self.mouse_down;
+        self.keyboard.touch(touch);
     }
 
     /// tilts the console while the right button is held, toward where the
